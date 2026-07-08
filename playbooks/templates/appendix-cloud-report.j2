@@ -247,12 +247,12 @@
 {% if oned_version_text | trim == '' %}{% set oned_version_text = 'N/A' %}{% endif %}
 {% set oned_version_match = oned_version_text | regex_search('([0-9]+\\.[0-9]+\\.[0-9]+)') %}
 {% set deployment_opennebula_version = oned_version_match if oned_version_match else oned_version_text %}
-{% set deployment_zone_count = arch.zone_count | default(1) %}
-{% set deployment_frontend_count = arch.frontend_count | default(arch_frontends | length) %}
-{% set deployment_hypervisor_count = arch.hypervisor_count | default(arch_hypervisors | length) %}
+{% set deployment_zone_count = arch.zone_count | default(1) | int %}
+{% set deployment_frontend_count = arch.frontend_count | default(arch_frontends | length) | int %}
+{% set deployment_hypervisor_count = arch.hypervisor_count | default(arch_hypervisors | length) | int %}
 {% set hypervisor_role_name = 'KVM' %}
 {% set deployment_hypervisor_label = deployment_hypervisor_count ~ ' ' ~ hypervisor_role_name ~ (' hypervisor' if deployment_hypervisor_count == 1 else ' hypervisors') %}
-{% set deployment_federation = 'Multi-zone' if deployment_zone_count | int > 1 else 'Single Zone' %}
+{% set deployment_federation = 'Multi-zone' if deployment_zone_count > 1 else 'Single Zone' %}
 {% set deployment_ha = 'Yes' if deployment_frontend_count > 1 else 'No' %}
 {% set deployment_networking = 'Not included in target architecture' %}
 {% set datastores_value = checks.get('Datastores list', arch.datastore_names | default([])) %}
