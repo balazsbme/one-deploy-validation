@@ -3,7 +3,7 @@
 <section class="data-section">
   <div class="section-title">Connectivity Matrix</div>
   <p>Instantiates a test VM on each hypervisor hosts registered in the OpenNebula cloud. From each host accesses the VM (temporarily sets up local routing on the configured bridge) and runs a connectivity test to all other VMs running on the other hosts.</p>
-  <p><strong>Virtual Network:</strong> {{ (validation_vars.conn_matrix | default({})).vnet_name | default('vnet-default') }}</p>
+  <p><strong>Virtual Network:</strong> {{ (validation_vars.conn_matrix | default({})).vnet_name | default('UNKNOWN') }}</p>
   <div class="table-scroll">
     <table class="gtable">
       <thead>

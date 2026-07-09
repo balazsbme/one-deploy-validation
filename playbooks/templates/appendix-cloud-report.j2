@@ -226,6 +226,27 @@
     {% if status == 'pass' %}{% set counts.pass = counts.pass + 1 %}{% elif status == 'fail' %}{% set counts.fail = counts.fail + 1 %}{% elif status == 'warn' %}{% set counts.warn = counts.warn + 1 %}{% else %}{% set counts.info = counts.info + 1 %}{% endif %}
   {% endfor %}
 {% endif %}
+{% if validation_vars.run_conn_matrix | default(false) %}
+  {% set cm = conn_results_matrix | default({}) %}
+  {% set cm_ns = namespace(status=('pass' if cm | length > 0 else 'fail')) %}
+  {% set cm_hosts = cm.keys() | list %}
+  {% for src in cm_hosts %}
+    {% for dst in cm_hosts %}
+      {% if src != dst %}
+        {% set result_element = (cm[src] | dict2items | selectattr('key', 'search', dst + '.json$') | map(attribute='value') | list) %}
+        {% if result_element | length != 1 %}
+          {% if cm_ns.status != 'fail' %}{% set cm_ns.status = 'warn' %}{% endif %}
+        {% else %}
+          {% set result = result_element | first %}
+          {% if result.packet_loss_percent is not defined or result.packet_loss_percent | float != 0.0 %}
+            {% set cm_ns.status = 'fail' %}
+          {% endif %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+  {% endfor %}
+  {% if cm_ns.status == 'pass' %}{% set counts.pass = counts.pass + 1 %}{% elif cm_ns.status == 'fail' %}{% set counts.fail = counts.fail + 1 %}{% else %}{% set counts.warn = counts.warn + 1 %}{% endif %}
+{% endif %}
 {% set total = counts.pass + counts.fail + counts.warn %}
 {% set readiness_total = counts.pass + counts.fail + counts.warn %}
 {% set pct = ((counts.pass * 100 / readiness_total) | round(0, 'common')) | int if readiness_total > 0 else 0 %}
