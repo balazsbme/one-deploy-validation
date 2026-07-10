@@ -49,38 +49,108 @@
     combined_file_list: "{{ combined_file_list | default([]) + item.files }}"
   loop: "{{ found_files.results }}"
 
-- name: Calculate sha256 sum for each file in the directory
-  stat:
-    path: "{{ item.path }}"
-    checksum_algorithm: sha256
+- name: Read config files without changing disk
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
   loop: "{{ combined_file_list }}"
-  register: file_hashes
+  register: config_file_contents_raw
 
-- name: Save hashes per host
-  set_fact:
-    file_checksums: "{{ file_checksums | default({}) | combine({ item.item.path: item.stat.checksum}) }}"
-  loop: "{{ file_hashes.results }}"
+- name: Save sanitized config file content per host
+  ansible.builtin.set_fact:
+    config_file_contents: >-
+      {{
+        config_file_contents | default({}) | combine({
+          item.item.path: (
+            (item.content | b64decode)
+            | regex_replace('(?m)^\s*SERVER_ID\s*=.*(?:\n|$)', '')
+            if item.item.path == '/etc/one/oned.conf'
+            else (item.content | b64decode)
+          )
+        })
+      }}
+  loop: "{{ config_file_contents_raw.results }}"
   when:
-    - item.stat is defined
-    - item.stat.exists is defined and item.stat.exists
-    - item.stat.isreg is defined and item.stat.isreg
-    - item.stat.checksum is defined
+    - item.content is defined
+    - not item.failed | default(false)
 
-# Compare files using fe1 as a reference
-- name: Set fact for diff files
-  set_fact:
-    diff_files: |
-      {% for fname in hostvars[groups['frontend'][0]]['file_checksums'] %}
-        {% if  hostvars[groups['frontend'][0]]['file_checksums'][fname] != hostvars[item]['file_checksums'][fname] %}
-          {{ (diff_files_dict | default({})) | combine({ item : fname }) }}
-        {% endif %}
-      {% endfor %}
-  loop: "{{ groups.frontend }}"
+- name: Compare sanitized config file contents across all FE nodes
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import difflib
+        import json
+        import sys
+
+        payload = json.load(sys.stdin)
+        hosts = payload['hosts']
+        reference_host = payload['reference_host']
+        contents = payload['contents']
+        all_files = sorted({path for host_contents in contents.values() for path in host_contents})
+        reference_contents = contents.get(reference_host, {})
+        differences = {}
+
+        for host in hosts:
+            if host == reference_host:
+                continue
+            host_contents = contents.get(host, {})
+            for path in all_files:
+                ref_has_file = path in reference_contents
+                host_has_file = path in host_contents
+                if not ref_has_file or not host_has_file:
+                    diff_text = (
+                        f"File presence differs for {path}: "
+                        f"{reference_host}={'present' if ref_has_file else 'missing'}, "
+                        f"{host}={'present' if host_has_file else 'missing'}"
+                    )
+                else:
+                    ref_content = reference_contents[path]
+                    host_content = host_contents[path]
+                    if ref_content == host_content:
+                        continue
+                    diff_text = ''.join(difflib.unified_diff(
+                        ref_content.splitlines(True),
+                        host_content.splitlines(True),
+                        fromfile=f"{reference_host}:{path}",
+                        tofile=f"{host}:{path}",
+                    ))
+                differences.setdefault(host, {})[path] = diff_text
+
+        status = 'error - config file differences found' if differences else 'ok'
+        print(json.dumps({
+            'status': status,
+            'reference_host': reference_host,
+            'differences': differences,
+        }, indent=2, sort_keys=True))
+    stdin: >-
+      {{ {
+        'hosts': groups[frontend_group | d('frontend')],
+        'reference_host': groups[frontend_group | d('frontend')][0],
+        'contents': dict(groups[frontend_group | d('frontend')] | zip(groups[frontend_group | d('frontend')] | map('extract', hostvars, 'config_file_contents') | map('default', {})))
+      } | to_json }}
+  delegate_to: localhost
+  become: false
+  register: config_diff_report
+  changed_when: false
   run_once: true
-    
-- name: Save file content checks 
-  set_fact:
-    verification_result: "{{ verification_result | combine({'Check Content of the config diretory for file diffs at all FE nodes. Diff files': diff_files }) }}"
+
+- name: Save file content checks
+  ansible.builtin.set_fact:
+    verification_result: >-
+      {{
+        verification_result | combine({
+          'Check content of the config directory for file diffs at all FE nodes':
+            (config_diff_report.stdout | from_json).status
+        })
+      }}
+    verification_comments: >-
+      {{
+        verification_comments | default({}) | combine({
+          'Check content of the config directory for file diffs at all FE nodes':
+            (config_diff_report.stdout | from_json)
+        })
+      }}
   run_once: true
 
 ### Leader failover tests
