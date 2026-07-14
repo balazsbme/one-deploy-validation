@@ -45,10 +45,11 @@
 
  <!-- Table with the individual tests  -->
  <table>
-      <tr><th> HA validation scenario name</th><th>Test result status</th></tr>
+      <tr><th> HA validation scenario name</th><th>Test result status</th><th>Details</th></tr>
       {% for k, v in verification_result.items() %}
       <tr><td> {{ k }}</td>
-      <td>{{ v }}</td></tr>
+      <td>{{ v }}</td>
+      <td>{% if verification_comments is defined and verification_comments.get(k) is defined %}<pre>{{ verification_comments.get(k) | to_nice_json }}</pre>{% endif %}</td></tr>
       {% endfor %}
     </table>
 </div>
