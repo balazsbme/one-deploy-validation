@@ -117,7 +117,9 @@
                 'reference_line_count': (reference_files[item.1].splitlines() | length) if ref_has_file | bool else 0,
                 'host_line_count': (host_files[item.1].splitlines() | length) if host_has_file | bool else 0,
                 'reference_sha256': (reference_files[item.1] | hash('sha256')) if ref_has_file | bool else '',
-                'host_sha256': (host_files[item.1] | hash('sha256')) if host_has_file | bool else ''
+                'host_sha256': (host_files[item.1] | hash('sha256')) if host_has_file | bool else '',
+                'reference_only_lines': (reference_files[item.1].splitlines() | difference(host_files[item.1].splitlines())) if ref_has_file | bool and host_has_file | bool else (reference_files[item.1].splitlines() if ref_has_file | bool else []),
+                'host_only_lines': (host_files[item.1].splitlines() | difference(reference_files[item.1].splitlines())) if ref_has_file | bool and host_has_file | bool else (host_files[item.1].splitlines() if host_has_file | bool else [])
               }
             })
           )
