@@ -54,6 +54,7 @@
     src: "{{ item.path }}"
   loop: "{{ combined_file_list }}"
   register: config_file_contents_raw
+  no_log: true
 
 - name: Save sanitized config file content per host
   ansible.builtin.set_fact:
@@ -72,6 +73,7 @@
   when:
     - item.content is defined
     - not item.failed | default(false)
+  no_log: true
 
 - name: Build complete config file list across FE nodes
   ansible.builtin.set_fact:
@@ -102,8 +104,10 @@
                 'reference_host': config_reference_host,
                 'reference_present': ref_has_file | bool,
                 'host_present': host_has_file | bool,
-                'reference_lines': reference_files[item.1].splitlines() if ref_has_file | bool else [],
-                'host_lines': host_files[item.1].splitlines() if host_has_file | bool else []
+                'reference_line_count': (reference_files[item.1].splitlines() | length) if ref_has_file | bool else 0,
+                'host_line_count': (host_files[item.1].splitlines() | length) if host_has_file | bool else 0,
+                'reference_sha256': (reference_files[item.1] | hash('sha256')) if ref_has_file | bool else '',
+                'host_sha256': (host_files[item.1] | hash('sha256')) if host_has_file | bool else ''
               }
             })
           )
@@ -118,6 +122,7 @@
   when: >-
     not (ref_has_file | bool and host_has_file | bool)
     or reference_files[item.1] != host_files[item.1]
+  no_log: true
   run_once: true
 
 - name: Build config comparison report
@@ -126,6 +131,7 @@
       status: "{{ 'error - config file differences found' if config_differences | length > 0 else 'ok' }}"
       reference_host: "{{ config_reference_host }}"
       differences: "{{ config_differences }}"
+  no_log: true
   run_once: true
 
 - name: Save file content checks
