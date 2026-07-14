@@ -196,6 +196,14 @@
   {%- endif -%}
 {%- endmacro %}
 
+{% macro render_comment(comment) -%}
+  {%- if comment is mapping or (comment is sequence and comment is not string) -%}
+<pre class="mini-pre">{{ comment | to_nice_json(indent=2) }}</pre>
+  {%- else -%}
+{{ comment }}
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro render_check_table(items, section_title, table_id) -%}
   {%- if items | length > 0 -%}
   <section class="rst-section">
@@ -204,9 +212,10 @@
     </button>
     <table class="rtable" id="table-{{ table_id }}"><tbody>
       {%- for k, v in items %}
-      {%- set comment = ((verification_comments | default({})).get(k, '') | trim) %}
-      {%- set status = status_from(v, comment) | trim %}
-      <tr><td class="status-cell">{{ badge(status) }}</td><td><div class="cn">{{ k }}</div>{{ render_special_value(k, v) }}{% if comment != '' %}<div class="comment"><span class="comment-lbl">NOTE</span>{{ comment }}</div>{% endif %}</td></tr>
+      {%- set raw_comment = (verification_comments | default({})).get(k, '') %}
+      {%- set comment_text = (raw_comment | to_nice_json(indent=2)) if raw_comment is mapping or (raw_comment is sequence and raw_comment is not string) else (raw_comment | string | trim) %}
+      {%- set status = status_from(v, comment_text) | trim %}
+      <tr><td class="status-cell">{{ badge(status) }}</td><td><div class="cn">{{ k }}</div>{{ render_special_value(k, v) }}{% if comment_text != '' %}<div class="comment"><span class="comment-lbl">NOTE</span>{{ render_comment(raw_comment) }}</div>{% endif %}</td></tr>
       {%- endfor %}
     </tbody></table>
   </section>

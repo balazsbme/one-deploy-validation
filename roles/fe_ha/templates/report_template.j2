@@ -49,7 +49,7 @@
       {% for k, v in verification_result.items() %}
       <tr><td> {{ k }}</td>
       <td>{{ v }}</td>
-      <td>{% if verification_comments is defined and verification_comments.get(k) is defined %}<pre>{{ verification_comments.get(k) | to_nice_json }}</pre>{% endif %}</td></tr>
+      <td>{% if verification_comments is defined and verification_comments.get(k) is defined %}<pre>{{ verification_comments.get(k) | to_nice_json(indent=2) }}</pre>{% endif %}</td></tr>
       {% endfor %}
     </table>
 </div>

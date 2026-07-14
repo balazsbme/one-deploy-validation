@@ -49,6 +49,16 @@
     combined_file_list: "{{ combined_file_list | default([]) + item.files }}"
   loop: "{{ found_files.results }}"
 
+- name: Set config diff exclude patterns
+  ansible.builtin.set_fact:
+    config_diff_exclude_patterns: "{{ validation.fe_ha.config_diff_exclude_patterns | default(['\\.bak$']) }}"
+
+- name: Exclude configured files from config diff
+  ansible.builtin.set_fact:
+    combined_file_list: "{{ combined_file_list | rejectattr('path', 'search', item) | list }}"
+  loop: "{{ config_diff_exclude_patterns }}"
+  when: config_diff_exclude_patterns | length > 0
+
 - name: Read config files without changing disk
   ansible.builtin.slurp:
     src: "{{ item.path }}"
@@ -130,6 +140,7 @@
     config_diff_report:
       status: "{{ 'error - config file differences found' if config_differences | length > 0 else 'ok' }}"
       reference_host: "{{ config_reference_host }}"
+      exclude_patterns: "{{ config_diff_exclude_patterns }}"
       differences: "{{ config_differences }}"
   no_log: true
   run_once: true
